@@ -1,0 +1,9 @@
+{
+  "name": "moja-leaderboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Leaderboard and rewards pages. Edit data/ and config/ to update the site.",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
