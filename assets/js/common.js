@@ -29,6 +29,15 @@ export async function loadJson(path) {
   return res.json();
 }
 
+export async function applySettings() {
+  try {
+    const settings = await loadJson("data/settings.json");
+    if (settings && settings.DISCORD_URL) cfg.DISCORD_URL = settings.DISCORD_URL;
+  } catch {
+    /* settings are optional */
+  }
+}
+
 const trim = (n) => String(Number(n.toFixed(2)));
 
 export function fmtUsd(n) {

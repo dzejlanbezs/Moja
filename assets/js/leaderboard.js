@@ -1,4 +1,4 @@
-import { boot, codeChipHtml, esc, fill, fmtUsd, href, loadJson, maskName, mountChrome, ordinal, playButtonsHtml, playerTile, timerHtml, wagerHtml } from "./common.js";
+import { applySettings, boot, codeChipHtml, esc, fill, fmtUsd, href, loadJson, maskName, mountChrome, ordinal, playButtonsHtml, playerTile, timerHtml, wagerHtml } from "./common.js";
 
 const TONES = ["gold", "silver", "bronze"];
 const SIZES = [
@@ -72,6 +72,7 @@ function ruleCardsHtml(cards, period) {
 }
 
 async function main() {
+  await applySettings();
   const data = await loadJson("data/leaderboard.json");
   const prizes = (data.prizes || []).map(Number);
   const places = [...(data.players || [])]

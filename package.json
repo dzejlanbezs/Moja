@@ -2,8 +2,11 @@
   "name": "moja-leaderboard",
   "version": "1.0.0",
   "private": true,
-  "description": "Leaderboard and rewards pages. Edit data/ and config/ to update the site.",
+  "description": "Leaderboard and rewards pages with a password-protected admin panel.",
   "scripts": {
     "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

@@ -1,4 +1,4 @@
-import { boot, cfg, codeChipHtml, esc, fmtShort, fmtUsd, href, icon, loadJson, mountChrome, playButtonsHtml, safeUrl, timerHtml } from "./common.js";
+import { applySettings, boot, cfg, codeChipHtml, esc, fmtShort, fmtUsd, href, icon, loadJson, mountChrome, playButtonsHtml, safeUrl, timerHtml } from "./common.js";
 
 function tiersHtml(ladder) {
   let total = 0;
@@ -15,6 +15,7 @@ function overdriveHtml(od, max) {
 }
 
 async function main() {
+  await applySettings();
   const data = await loadJson("data/rewards.json");
   const ladder = (data.ladder || []).map((t) => ({ ...t, wager: Number(t.wager), reward: Number(t.reward) }));
   const od = { ...data.overdrive };

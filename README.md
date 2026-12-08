@@ -1,61 +1,63 @@
 # Leaderboard + Rewards sajt
 
-Dve stranice: `/leaderboard/` i `/rewards/`. Sve se cita iz običnih fajlova, nema baze ni live trackinga.
+Stranice: `/leaderboard/`, `/rewards/` i admin panel `/leaderboard/admin/` (radi i `/leaderboards/admin`).
+Nema baze ni live trackinga: podaci su u JSON fajlovima, a Node server (`server.js`, bez dodatnih paketa) ih cuva kad ih izmenis iz admin panela.
 
-## Pokretanje
+## Pokretanje lokalno
 
 ```bash
-npm start        # http://localhost:8080/
+ADMIN_PASSWORD='neka-duga-lozinka' npm start     # http://localhost:8080/
 ```
 
-Sajt je cist statican (HTML/CSS/JS) pa moze na bilo koji static hosting. Mora da se otvara preko web servera (ne dvoklikom na `index.html`), jer cita JSON fajlove.
+## Admin panel
 
-## Sta se edituje
+Otvori `/leaderboard/admin/` i prijavi se lozinkom iz `ADMIN_PASSWORD`. Iz panela menjas:
 
-| Sta | Fajl |
+- igrace (dodaj / obrisi / izmeni ime i wager), leaderboard se sam sortira po wageru
+- nagradu po mestu (i broj mesta), pa se prize pool racuna sam
+- datum i vreme kad se leaderboard zavrsava (countdown) i "period" tekst u Race rules
+- Rewards: ladder, Overdrive, tekst iznad Discord dugmeta i datum reseta
+- Discord link
+
+Klik na "Save" odmah upisuje u fajlove i svi posetioci vide izmene na sledeci refresh.
+
+Bezbednost: lozinka dolazi samo iz env varijable (nema je u kodu; bez nje ili ako je kraca od 8 karaktera admin je iskljucen). Sesija je potpisan httpOnly cookie (12h, SameSite=Strict, Secure na https). Pogresna lozinka se usporava, a nakon 5 pogresnih pokusaja IP je blokiran 15 minuta (uz globalno ogranicenje). Admin stranica ima `noindex`. Sve izmene se validiraju na serveru i upisuju atomicno.
+
+## Env varijable
+
+| Varijabla | Znacenje |
 | --- | --- |
-| Igraci, wager, nagrade po mestu, datum kraja | `data/leaderboard.json` |
-| Ladder (Bronze...Infernal Diamond) i Overdrive | `data/rewards.json` |
-| Naziv sajta, code (CREED999), Discord link, Stake linkovi, socijalne mreze | `config/site.js` |
-| Logo | `assets/logo.png` |
+| `ADMIN_PASSWORD` | **obavezno** za admin panel, min. 8 karaktera (preporuka: duga lozinka) |
+| `PORT` | port servera (default `8080`; hostinzi ga obicno sami postave) |
+| `DATA_DIR` | folder gde se cuvaju podaci (default `./data`) |
+| `TRUST_PROXY` | stavi `1` ako je server iza proxy-ja/load balancera (Render, Railway, Fly...), da limit pokusaja gleda pravu IP adresu |
 
-Posle izmene samo osvezi stranicu.
+## Deploy
 
-### Leaderboard (`data/leaderboard.json`)
+Posto sajt sad ima backend, ne moze na cisto staticni hosting (GitHub Pages, Netlify static...). Treba hosting koji pokrece Node ili Docker: Render, Railway, Fly.io ili VPS.
 
-```json
-{
-  "endsAt": "2026-12-15T08:00:00Z",
-  "prizes": [25000, 15000, 10000, 5500, ...],
-  "players": [
-    { "name": "Player01", "wagered": 552569.26 },
-    { "name": "Player02", "wagered": 240712.23 }
-  ]
-}
+1. Postavi komandu pokretanja na `npm start` (ili koristi `Dockerfile` iz repoa).
+2. Postavi env varijable: `ADMIN_PASSWORD`, `TRUST_PROXY=1` (`PORT` obicno postavi hosting).
+3. **Trajni disk (volume):** izmene iz panela se upisuju u `DATA_DIR`. Na vecini hostinga je disk privremen i bez volume-a se izmene brisu na svaki redeploy/restart. Napravi volume i postavi `DATA_DIR` na njegov mount path:
+   - Render: Disk -> mount path `/data`, `DATA_DIR=/data`
+   - Railway: Volume -> mount `/data`, `DATA_DIR=/data`
+   - Fly.io: `fly volumes create data`, mount `/data`, `DATA_DIR=/data`
+   - VPS/Docker: `docker run -p 8080:8080 -v moja-data:/data -e ADMIN_PASSWORD=... moja`
+4. Prvi put, kad je `DATA_DIR` prazan, server sam kopira pocetne fajlove iz `data/` u njega. Posle toga se citaju iz `DATA_DIR` i redeploy ih ne dira.
+
+Docker:
+
+```bash
+docker build -t moja .
+docker run -p 8080:8080 -v moja-data:/data -e ADMIN_PASSWORD='neka-duga-lozinka' moja
 ```
 
-- `players`: dodaj/obrisi/izmeni igrace. Redosled u fajlu nije bitan, sajt ih sam sortira po `wagered` (najveci je 1. mesto).
-- `prizes`: nagrada po mestu. Prvi broj je za 1. mesto, drugi za 2. itd. Broj mesta na tabeli = broj nagrada (default 30). Ukupan prize pool u naslovu je zbir svih nagrada (ili upisi `"prizePool": 75000` da ga zadas rucno).
-- `endsAt`: kad se leaderboard zavrsava (UTC, ISO format). Od toga radi countdown.
-- `period`, `rules`, `ruleCards`: tekstovi u "Race rules" delu i u prozoru sa pravilima. `{CODE}`, `{PLATFORM}`, `{SITE_NAME}` i `{PERIOD}` se automatski menjaju vrednostima iz konfiga.
-- Imena su podrazumevano maskirana (`Pl****01`). Za prikaz punih imena stavi `MASK_NAMES: false` u `config/site.js`.
+## Rucna izmena fajlova (bez panela)
 
-### Rewards (`data/rewards.json`)
+Isti podaci mogu da se edituju direktno u `DATA_DIR` (po defaultu `data/`):
 
-- `ladder`: svaki nivo ima `name`, `wager` (koliko treba da se wageruje), `reward` (koliko se dobija) i `icon` (ime fajla iz `assets/ranks/`, bez `.webp`). Kolona "total" i "Up to $X a month" u naslovu se racunaju automatski.
-- `overdrive`: posle `after` wagera, `reward` za svakih `step`, do `upTo`. Maksimum ("UP TO $21,600 A MONTH") se racuna iz toga.
-- `claimText`: tekst iznad Discord dugmeta ("To Claim Bonus").
-- `resetsAt`: datum za "Monthly rewards reset in" countdown.
+- `leaderboard.json`: `endsAt` (UTC ISO), `prizes` (nagrada po mestu), `players` (`name`, `wagered`), `period`, `rules`, `ruleCards`
+- `rewards.json`: `ladder`, `overdrive`, `claimText`, `resetsAt`
+- `settings.json`: `DISCORD_URL` (prazno = koristi se vrednost iz `config/site.js`)
 
-### Konfig (`config/site.js`)
-
-- `SITE_NAME`: naziv u header-u/footer-u (tekst).
-- `PLATFORM_NAME`: "Stake" (zamenjuje Rainbet svuda).
-- `CODE`: `CREED999`. Dugme COPY kopira bas ovu vrednost u clipboard.
-- `DISCORD_URL`: kuda vodi dugme "JOIN THE DISCORD".
-- `STAKE_COM_URL`, `STAKE_US_URL`: linkovi "Play on ..." dugmadi (prazan `STAKE_US_URL` sakriva .us dugme).
-- `SOCIALS`: footer linkovi (prazno polje sakriva link).
-
-### Logo
-
-Zameni `assets/logo.png` svojim logom (isti naziv fajla). Prikazuje se u "Play on ..." dugmetu u header-u i kao favicon. Dobro radi providan PNG, visina se sama podesava.
+Ostalo se menja u `config/site.js` (`SITE_NAME`, `PLATFORM_NAME`, `CODE`, `STAKE_COM_URL`, `STAKE_US_URL`, `SOCIALS`, `MASK_NAMES`; imena su podrazumevano maskirana, `MASK_NAMES: false` prikazuje puna) i `assets/logo.png` (logo). U tekstovima pravila `{CODE}`, `{PLATFORM}`, `{SITE_NAME}` i `{PERIOD}` se automatski menjaju vrednostima iz konfiga.
