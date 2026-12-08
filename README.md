@@ -6,12 +6,12 @@ Nema baze ni live trackinga: podaci su u JSON fajlovima, a Node server (`server.
 ## Pokretanje lokalno
 
 ```bash
-ADMIN_PASSWORD='neka-duga-lozinka' npm start     # http://localhost:8080/
+npm start     # http://localhost:8080/ (lozinka je u admin-password.txt)
 ```
 
 ## Admin panel
 
-Otvori `/leaderboard/admin/` i prijavi se lozinkom iz `ADMIN_PASSWORD`. Iz panela menjas:
+Otvori `/leaderboard/admin/` i prijavi se lozinkom iz fajla `admin-password.txt` (ili iz env `ADMIN_PASSWORD`, ako je postavljena; ima prednost). Iz panela menjas:
 
 - igrace (dodaj / obrisi / izmeni ime i wager), leaderboard se sam sortira po wageru
 - nagradu po mestu (i broj mesta), pa se prize pool racuna sam
@@ -21,24 +21,34 @@ Otvori `/leaderboard/admin/` i prijavi se lozinkom iz `ADMIN_PASSWORD`. Iz panel
 
 Klik na "Save" odmah upisuje u fajlove i svi posetioci vide izmene na sledeci refresh.
 
-Bezbednost: lozinka dolazi samo iz env varijable (nema je u kodu; bez nje ili ako je kraca od 8 karaktera admin je iskljucen). Sesije se cuvaju na serveru (nasumican token, na serveru samo hash): isticu posle 12h, ili posle 2h neaktivnosti, a odjava ih odmah opoziva (restart servera odjavljuje sve). Cookie je httpOnly, SameSite=Strict, Secure na https. Admin stranica ima CSP. Pogresna lozinka se usporava, a nakon 5 pogresnih pokusaja IP je blokiran 15 minuta (uz globalno ogranicenje). Admin stranica ima `noindex`. Sve izmene se validiraju na serveru i upisuju atomicno.
+Bezbednost: lozinka je u fajlu `admin-password.txt` u korenu projekta (podrazumevano `dzejlan12`; promeni je u tom fajlu i restartuj app). Fajl se nikad ne servira preko HTTP. **Napomena:** posto je lozinka u fajlu, drzi repo i ZIP privatnim i ne deli ih; ako je kraca od 8 karaktera ili fajla nema (i nema `ADMIN_PASSWORD`), admin je iskljucen. Sesije se cuvaju na serveru (nasumican token, na serveru samo hash): isticu posle 12h, ili posle 2h neaktivnosti, a odjava ih odmah opoziva (restart servera odjavljuje sve). Cookie je httpOnly, SameSite=Strict, Secure na https. Admin stranica ima CSP. Pogresna lozinka se usporava, a nakon 5 pogresnih pokusaja IP je blokiran 15 minuta (uz globalno ogranicenje). Admin stranica ima `noindex`. Sve izmene se validiraju na serveru i upisuju atomicno.
 
 ## Env varijable
 
 | Varijabla | Znacenje |
 | --- | --- |
-| `ADMIN_PASSWORD` | **obavezno** za admin panel, min. 8 karaktera (preporuka: duga lozinka) |
-| `PORT` | port servera (default `8080`; hostinzi ga obicno sami postave) |
-| `DATA_DIR` | folder gde se cuvaju podaci (default `./data`) |
-| `PUBLIC_ORIGIN` | opciono, npr. `https://moj-sajt.com`. Potrebno samo za stare browsere bez Fetch Metadata headera; bez njega se takvi zahtevi odbijaju (Host header se nikad ne koristi za proveru) |
-| `TRUST_PROXY` | stavi `1` ako je server iza proxy-ja/load balancera (Render, Railway, Fly...), da limit pokusaja gleda pravu IP adresu |
+| `ADMIN_PASSWORD` | opciono, ima prednost nad `admin-password.txt`, min. 8 karaktera |
+| `PORT` | opciono, port servera (default `8080`; hosting ga obicno sam postavi) |
+| `DATA_DIR` | opciono, folder za podatke (default `data/` u projektu) |
+| `PUBLIC_ORIGIN` | opciono, npr. `https://moj-sajt.com`. Moderni browseri salju `Sec-Fetch-Site` pa ovo nije potrebno. Za stare browsere bez tog headera: ako je postavljeno, `Origin`/`Referer` mora tacno da odgovara; ako nije, mora da odgovara `Host` headeru |
+| `TRUST_PROXY` | opciono; default je automatski (proxy se prepoznaje po lokalnoj/privatnoj adresi). `1` = uvek veruj `X-Forwarded-For`, `0` = nikad |
 
-## Deploy
+## Hostinger (Node.js Apps), bez env varijabli i bez komandne linije
+
+1. U hPanel-u idi na **Websites -> Add website -> Node.js Apps**.
+2. Uploaduj ZIP celog foldera projekta (ili povezi GitHub repo). U ZIP-u moraju biti `server.js`, `package.json`, `admin-password.txt`, kao i foldere `assets`, `config`, `data`, `leaderboard`, `rewards` i `index.html`.
+3. Kao **Entry/Startup file** upisi `server.js` (komanda `npm start` takodje radi; nista drugo se ne podesava, `npm install` nije potreban jer nema paketa).
+4. Klikni **Deploy**. Sajt je na `/leaderboard/` i `/rewards/`, admin na `/leaderboard/admin/`, prijava lozinkom iz `admin-password.txt`.
+5. Lozinku menjas tako sto izmenis `admin-password.txt` (min. 8 karaktera) i ponovo uploadujes/deploy-ujes (ili restartujes app).
+6. Izmene iz panela se cuvaju u folderu `data/`. Ako Hostinger pri svakom novom deploy-u zameni ceo folder, pre novog uploada preuzmi `data/` (`leaderboard.json`, `rewards.json`, `settings.json`) ili ga ne zamenjuj.
+7. Drzi repo/ZIP privatnim jer u njemu stoji lozinka.
+
+## Deploy (ostali hostinzi)
 
 Posto sajt sad ima backend, ne moze na cisto staticni hosting (GitHub Pages, Netlify static...). Treba hosting koji pokrece Node ili Docker: Render, Railway, Fly.io ili VPS.
 
 1. Postavi komandu pokretanja na `npm start` (ili koristi `Dockerfile` iz repoa).
-2. Postavi env varijable: `ADMIN_PASSWORD`, `TRUST_PROXY=1` (`PORT` obicno postavi hosting).
+2. Lozinka je u `admin-password.txt`; na javnim hostinzima je bolje da je umesto toga postavis kao env `ADMIN_PASSWORD` (`PORT` obicno postavi hosting).
 3. **Trajni disk (volume):** izmene iz panela se upisuju u `DATA_DIR`. Na vecini hostinga je disk privremen i bez volume-a se izmene brisu na svaki redeploy/restart. Napravi volume i postavi `DATA_DIR` na njegov mount path:
    - Render: Disk -> mount path `/data`, `DATA_DIR=/data`
    - Railway: Volume -> mount `/data`, `DATA_DIR=/data`

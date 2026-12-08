@@ -3,7 +3,7 @@ ENV NODE_ENV=production \
     PORT=8080 \
     DATA_DIR=/data
 WORKDIR /app
-COPY package.json server.js ./
+COPY package.json server.js admin-password.txt ./
 COPY assets ./assets
 COPY config ./config
 COPY leaderboard ./leaderboard

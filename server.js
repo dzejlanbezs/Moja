@@ -10,9 +10,35 @@ const ROOT = __dirname;
 const PORT = Number(process.env.PORT) || 8080;
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, "data"));
 const SEED_DIR = path.join(ROOT, "data");
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+const PASSWORD_FILE = path.join(ROOT, "admin-password.txt");
+
+function loadAdminPassword() {
+  if (process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD;
+  try {
+    return fs.readFileSync(PASSWORD_FILE, "utf8").replace(/^\uFEFF/, "").trim();
+  } catch {
+    return "";
+  }
+}
+
+const ADMIN_PASSWORD = loadAdminPassword();
 const ADMIN_ENABLED = ADMIN_PASSWORD.length >= 8;
-const TRUST_PROXY = process.env.TRUST_PROXY === "1";
+const TRUST_PROXY = process.env.TRUST_PROXY || "auto";
+
+function fromLocalProxy(req) {
+  const addr = req.socket.remoteAddress;
+  if (!addr) return true;
+  const ip = addr.replace(/^::ffff:/, "");
+  return (
+    ip === "::1" ||
+    /^127\./.test(ip) ||
+    /^10\./.test(ip) ||
+    /^192\.168\./.test(ip) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ||
+    /^f[cd][0-9a-f]{2}:/i.test(ip) ||
+    /^fe80:/i.test(ip)
+  );
+}
 
 function normalizeOrigin(value) {
   try {
@@ -73,7 +99,7 @@ function safeDecode(pathname) {
 }
 
 function clientKey(req) {
-  if (TRUST_PROXY) {
+  if (TRUST_PROXY === "1" || (TRUST_PROXY !== "0" && fromLocalProxy(req))) {
     const parts = String(req.headers["x-forwarded-for"] || "")
       .split(",")
       .map((s) => s.trim())
@@ -143,11 +169,16 @@ function cookieHeader(req, value, maxAgeSec) {
 function sameOrigin(req) {
   const site = req.headers["sec-fetch-site"];
   if (site) return site === "same-origin" || site === "none";
-  // No Fetch Metadata (very old clients): never trust Host headers, compare only against the configured origin.
-  if (!PUBLIC_ORIGIN) return false;
   const origin = req.headers.origin;
-  if (origin && origin !== "null") return normalizeOrigin(origin) === PUBLIC_ORIGIN;
-  return normalizeOrigin(req.headers.referer) === PUBLIC_ORIGIN;
+  const claimed = origin && origin !== "null" ? origin : req.headers.referer;
+  if (!claimed) return false;
+  if (PUBLIC_ORIGIN) return normalizeOrigin(claimed) === PUBLIC_ORIGIN;
+  try {
+    const host = String(req.headers.host || "").toLowerCase();
+    return Boolean(host) && new URL(claimed).host.toLowerCase() === host;
+  } catch {
+    return false;
+  }
 }
 
 function readBody(req) {
@@ -377,7 +408,7 @@ async function route(req, res, url) {
   if (pathname.startsWith("/api/")) {
     if (!pathname.startsWith("/api/admin/")) return sendJson(res, 404, { error: "Not found" });
     if (!ADMIN_ENABLED) {
-      return sendJson(res, 503, { error: "Admin is disabled. Set the ADMIN_PASSWORD environment variable (at least 8 characters) and restart." });
+      return sendJson(res, 503, { error: "Admin is disabled. Put a password (at least 8 characters) in admin-password.txt, or set ADMIN_PASSWORD, and restart." });
     }
     const action = pathname.slice("/api/admin/".length);
 
@@ -517,7 +548,7 @@ ensureData()
     server.listen(PORT, () => {
       console.log(`Site running at http://localhost:${PORT}/`);
       console.log(`Data directory: ${DATA_DIR}`);
-      console.log(ADMIN_ENABLED ? "Admin panel: /leaderboard/admin/" : "Admin panel disabled (set ADMIN_PASSWORD, min 8 characters).");
+      console.log(ADMIN_ENABLED ? "Admin panel: /leaderboard/admin/" : "Admin panel disabled (put a password of 8+ characters in admin-password.txt).");
     });
   })
   .catch((err) => {
