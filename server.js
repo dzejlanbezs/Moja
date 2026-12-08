@@ -14,15 +14,26 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const ADMIN_ENABLED = ADMIN_PASSWORD.length >= 8;
 const TRUST_PROXY = process.env.TRUST_PROXY === "1";
 
+function normalizeOrigin(value) {
+  try {
+    return value ? new URL(value).origin : "";
+  } catch {
+    return "";
+  }
+}
+
 const COOKIE = "lb_admin";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_BODY = 256 * 1024;
-const SESSION_KEY = crypto.createHash("sha256").update("lb-admin-session:" + ADMIN_PASSWORD).digest();
+const SESSION_IDLE_MS = 2 * 60 * 60 * 1000;
+const MAX_SESSIONS = 20;
+const PUBLIC_ORIGIN = normalizeOrigin(process.env.PUBLIC_ORIGIN);
 const PASSWORD_HASH = crypto.createHash("sha256").update(ADMIN_PASSWORD).digest();
 
 const DATA_FILES = new Set(["leaderboard.json", "rewards.json", "settings.json"]);
 const PUBLIC_TOP = new Set(["assets", "config", "leaderboard", "rewards", "index.html"]);
 const ADMIN_PAGE = path.join(ROOT, "leaderboard", "admin", "index.html");
+const ADMIN_CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const ADMIN_ALIAS = /^\/leaderboards?\/admin\/?$/;
 
 const TYPES = {
@@ -83,25 +94,39 @@ function parseCookies(header) {
   return out;
 }
 
-function sign(payload) {
-  return crypto.createHmac("sha256", SESSION_KEY).update(payload).digest("base64url");
-}
+const sessions = new Map();
+const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
-function makeToken() {
-  const payload = `${Date.now() + SESSION_TTL_MS}.${crypto.randomBytes(12).toString("base64url")}`;
-  return `${payload}.${sign(payload)}`;
+function createSession() {
+  const now = Date.now();
+  while (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value);
+  const token = crypto.randomBytes(32).toString("base64url");
+  sessions.set(hashToken(token), { expires: now + SESSION_TTL_MS, last: now });
+  return token;
 }
 
 function validToken(token) {
-  if (!ADMIN_ENABLED || typeof token !== "string") return false;
-  const parts = token.split(".");
-  if (parts.length !== 3) return false;
-  const payload = `${parts[0]}.${parts[1]}`;
-  const expected = Buffer.from(sign(payload));
-  const given = Buffer.from(parts[2]);
-  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return false;
-  return Number(parts[0]) > Date.now();
+  if (!ADMIN_ENABLED || typeof token !== "string" || token.length > 100) return false;
+  const key = hashToken(token);
+  const session = sessions.get(key);
+  if (!session) return false;
+  const now = Date.now();
+  if (session.expires <= now || now - session.last > SESSION_IDLE_MS) {
+    sessions.delete(key);
+    return false;
+  }
+  session.last = now;
+  return true;
 }
+
+function revokeToken(token) {
+  if (typeof token === "string") sessions.delete(hashToken(token));
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, s] of sessions) if (s.expires <= now || now - s.last > SESSION_IDLE_MS) sessions.delete(key);
+}, 60 * 1000).unref();
 
 function isAuthed(req) {
   return validToken(parseCookies(req.headers.cookie)[COOKIE]);
@@ -118,14 +143,11 @@ function cookieHeader(req, value, maxAgeSec) {
 function sameOrigin(req) {
   const site = req.headers["sec-fetch-site"];
   if (site) return site === "same-origin" || site === "none";
+  // No Fetch Metadata (very old clients): never trust Host headers, compare only against the configured origin.
+  if (!PUBLIC_ORIGIN) return false;
   const origin = req.headers.origin;
-  if (!origin || origin === "null") return false;
-  try {
-    const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
+  if (origin && origin !== "null") return normalizeOrigin(origin) === PUBLIC_ORIGIN;
+  return normalizeOrigin(req.headers.referer) === PUBLIC_ORIGIN;
 }
 
 function readBody(req) {
@@ -382,7 +404,8 @@ async function route(req, res, url) {
       const body = await readBody(req);
       if (typeof body.password === "string" && body.password.length <= 200 && passwordMatches(body.password)) {
         attempts.delete(key);
-        return sendJson(res, 200, { ok: true }, { "Set-Cookie": cookieHeader(req, makeToken(), SESSION_TTL_MS / 1000) });
+        revokeToken(parseCookies(req.headers.cookie)[COOKIE]);
+        return sendJson(res, 200, { ok: true }, { "Set-Cookie": cookieHeader(req, createSession(), SESSION_TTL_MS / 1000) });
       }
       recordFailure(key);
       await new Promise((r) => setTimeout(r, 400));
@@ -390,6 +413,7 @@ async function route(req, res, url) {
     }
 
     if (req.method === "POST" && action === "logout") {
+      revokeToken(parseCookies(req.headers.cookie)[COOKIE]);
       return sendJson(res, 200, { ok: true }, { "Set-Cookie": cookieHeader(req, "", 0) });
     }
 
@@ -425,7 +449,7 @@ async function route(req, res, url) {
   }
 
   if (ADMIN_ALIAS.test(decoded)) {
-    return serveFile(req, res, ADMIN_PAGE, { "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "no-store" });
+    return serveFile(req, res, ADMIN_PAGE, { "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "no-store", "Content-Security-Policy": ADMIN_CSP });
   }
 
   const clean = path.posix.normalize("/" + decoded);
@@ -450,7 +474,7 @@ async function route(req, res, url) {
     file = real;
   }
 
-  const extra = clean.startsWith("/leaderboard/admin") ? { "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "no-store" } : {};
+  const extra = clean.startsWith("/leaderboard/admin") ? { "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "no-store", "Content-Security-Policy": ADMIN_CSP } : {};
   return serveFile(req, res, file, extra);
 }
 
@@ -470,6 +494,7 @@ async function serveFile(req, res, file, extra = {}) {
 }
 
 const server = http.createServer((req, res) => {
+  if (isHttps(req)) res.setHeader("Strict-Transport-Security", "max-age=31536000");
   let url;
   try {
     url = new URL(req.url, "http://localhost");

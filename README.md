@@ -21,7 +21,7 @@ Otvori `/leaderboard/admin/` i prijavi se lozinkom iz `ADMIN_PASSWORD`. Iz panel
 
 Klik na "Save" odmah upisuje u fajlove i svi posetioci vide izmene na sledeci refresh.
 
-Bezbednost: lozinka dolazi samo iz env varijable (nema je u kodu; bez nje ili ako je kraca od 8 karaktera admin je iskljucen). Sesija je potpisan httpOnly cookie (12h, SameSite=Strict, Secure na https). Pogresna lozinka se usporava, a nakon 5 pogresnih pokusaja IP je blokiran 15 minuta (uz globalno ogranicenje). Admin stranica ima `noindex`. Sve izmene se validiraju na serveru i upisuju atomicno.
+Bezbednost: lozinka dolazi samo iz env varijable (nema je u kodu; bez nje ili ako je kraca od 8 karaktera admin je iskljucen). Sesije se cuvaju na serveru (nasumican token, na serveru samo hash): isticu posle 12h, ili posle 2h neaktivnosti, a odjava ih odmah opoziva (restart servera odjavljuje sve). Cookie je httpOnly, SameSite=Strict, Secure na https. Admin stranica ima CSP. Pogresna lozinka se usporava, a nakon 5 pogresnih pokusaja IP je blokiran 15 minuta (uz globalno ogranicenje). Admin stranica ima `noindex`. Sve izmene se validiraju na serveru i upisuju atomicno.
 
 ## Env varijable
 
@@ -30,6 +30,7 @@ Bezbednost: lozinka dolazi samo iz env varijable (nema je u kodu; bez nje ili ak
 | `ADMIN_PASSWORD` | **obavezno** za admin panel, min. 8 karaktera (preporuka: duga lozinka) |
 | `PORT` | port servera (default `8080`; hostinzi ga obicno sami postave) |
 | `DATA_DIR` | folder gde se cuvaju podaci (default `./data`) |
+| `PUBLIC_ORIGIN` | opciono, npr. `https://moj-sajt.com`. Potrebno samo za stare browsere bez Fetch Metadata headera; bez njega se takvi zahtevi odbijaju (Host header se nikad ne koristi za proveru) |
 | `TRUST_PROXY` | stavi `1` ako je server iza proxy-ja/load balancera (Render, Railway, Fly...), da limit pokusaja gleda pravu IP adresu |
 
 ## Deploy
