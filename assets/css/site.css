@@ -1,0 +1,53 @@
+/* Additions on top of main.css (brand wordmark, claim card, page transitions). */
+
+.brand-text {
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 3px 0 var(--color-accent-lo), 0 8px 14px #00000066;
+  transition: rotate 0.2s, scale 0.2s;
+}
+.brand:hover .brand-text {
+  rotate: -3deg;
+  scale: 1.05;
+}
+@media (max-width: 639.98px) {
+  .brand-text {
+    font-size: 24px;
+  }
+}
+.foot-brand .brand-text {
+  font-size: 34px;
+}
+
+.rw-claim .rw-me-empty p {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 3.2vw, 26px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 3px 0 var(--color-accent-lo);
+}
+.rw-claim .rw-discord-btn {
+  --face: #5865f2;
+  --lip: #3c45a5;
+  color: #fff;
+  font-weight: 800;
+}
+
+@view-transition {
+  navigation: auto;
+}
+main > div {
+  view-transition-name: page;
+  view-transition-class: page-out page-in;
+}
+
+.pod-wager {
+  padding-bottom: 38px;
+}

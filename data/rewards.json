@@ -1,0 +1,23 @@
+{
+  "resetsAt": "2026-12-15T08:00:00Z",
+
+  "claimText": "To Claim Bonus",
+
+  "ladder": [
+    { "icon": "bronze",           "name": "Bronze",           "wager": 25000,    "reward": 60 },
+    { "icon": "silver",           "name": "Silver",           "wager": 50000,    "reward": 120 },
+    { "icon": "gold",             "name": "Gold",             "wager": 100000,   "reward": 240 },
+    { "icon": "platinum",         "name": "Platinum",         "wager": 200000,   "reward": 480 },
+    { "icon": "diamond",          "name": "Diamond",          "wager": 500000,   "reward": 1200 },
+    { "icon": "infernal",         "name": "Infernal",         "wager": 1000000,  "reward": 2400 },
+    { "icon": "infernal-diamond", "name": "Infernal Diamond", "wager": 10000000, "reward": 12000 }
+  ],
+
+  "overdrive": {
+    "icon": "infernal-diamond",
+    "after": 1000000,
+    "step": 250000,
+    "reward": 600,
+    "upTo": 10000000
+  }
+}

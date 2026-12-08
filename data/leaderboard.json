@@ -1,0 +1,43 @@
+{
+  "endsAt": "2026-12-15T08:00:00Z",
+  "period": "Nov 14 – Dec 14, 2026",
+
+  "prizes": [
+    25000, 15000, 10000,
+    5500, 3500, 2500, 2000, 1500, 1200, 1000,
+    600, 600, 600, 600, 600,
+    450, 450, 450, 450, 450,
+    300, 300, 300, 300, 300,
+    210, 210, 210, 210, 210
+  ],
+
+  "players": [
+    { "name": "Player04", "wagered": 171168.97 },
+    { "name": "Player01", "wagered": 552569.26 },
+    { "name": "Player07", "wagered": 69357.67 },
+    { "name": "Player02", "wagered": 240712.23 },
+    { "name": "Player10", "wagered": 34098.82 },
+    { "name": "Player03", "wagered": 187849.70 },
+    { "name": "Player06", "wagered": 74816.02 },
+    { "name": "Player05", "wagered": 89562.22 },
+    { "name": "Player09", "wagered": 36026.91 },
+    { "name": "Player08", "wagered": 48397.33 }
+  ],
+
+  "ruleCards": [
+    { "icon": "shield", "text": "Code {CODE} only" },
+    { "icon": "sync", "text": "Updated regularly" },
+    { "icon": "calendar", "text": "{PERIOD}" },
+    { "icon": "mask", "text": "Names stay masked" }
+  ],
+
+  "rules": [
+    "Only wager placed between Nov 13, 8:00 PM PST and Dec 15, 12:00 AM PST counts toward this race.",
+    "Wagers under code {CODE} on {PLATFORM}.com and {PLATFORM}.us both count. The same username on both sites is one player.",
+    "The top 30 places are paid from the final standings when the race ends.",
+    "All wagers are adjusted to a standardized 98% RTP.",
+    "Wagering on low house edge games with the intent to artificially inflate wager volume may be reduced or excluded from leaderboard calculations.",
+    "{SITE_NAME} and/or {PLATFORM} reserve the right to reduce, adjust, or disqualify a player's wagered amount in cases of suspected abuse, exploitation, or unfair play.",
+    "All decisions regarding wager adjustments and leaderboard eligibility are final."
+  ]
+}
